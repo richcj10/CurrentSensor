@@ -1,7 +1,7 @@
 #include "Sensor.h"
 #include "Define.h"
 #include <Arduino.h>
-#include <avr/delay.h>
+#include <util/delay.h>
 
 // ── Configurable thresholds ───────────────────────────────────────────────────
 unsigned int SenorWaterFault            = 550;
@@ -19,7 +19,7 @@ void adcinit() {
     // AVCC reference, right-adjusted, ADC0 selected
     ADMUX = 0b01000000;
     // Enable ADC, prescaler /128
-    ADCSRA |= (1 << ADEN) | (1 << ADPS2) | (0 << ADPS1) | (0 << ADPS0);
+    ADCSRA |= (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 }
 
 void SensorStart() {
@@ -48,7 +48,11 @@ void ReadSensors() {
     delay(50);
 
     // VIN — 10k/3k voltage divider: V_in = ADC * (5.0/1023) * (13.0/3.0)
-    CurrentSenor[SENSOR_INPUT_VIN] = adcread(ADC_VIN) * (5.0f / 1023.0f) * (13.0f / 3.0f);
+    // Discard first conversion after mux switch, then average to settle the S/H cap
+    adcread(ADC_VIN);
+    long vinTotal = 0;
+    for (uint8_t i = 0; i < 16; i++) vinTotal += adcread(ADC_VIN);
+    CurrentSenor[SENSOR_INPUT_VIN] = (vinTotal / 16.0f) * (5.0f / 1023.0f) * (13.0f / 3.0f);
 
     float Voltage, RefVolt;
     int   Ref, maxVal, reading;
